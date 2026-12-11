@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StockPoint · Inventory Management (Prototype)</title>
+<style>
+  :root {
+    --ink:#0E1A2B; --ink2:#1E3350; --steel:#4A6283; --cobalt:#2D4FD6; --cobalt-d:#1F3FB8; --sun:#FFC845; --sun-l:#FFF3CC;
+    --bg:#EEF1F7; --card:#FFFFFF; --line:#DDE3E8; --muted:#5A6575; --green:#2E7D4F; --green-l:#E3F3EA; --red:#C8102E; --red-l:#FBE9EC; --amber:#9A7500; --amber-l:#FCF4DC;
+    --mono:"Courier New", Courier, monospace; --sans:"Segoe UI", Calibri, Arial, sans-serif;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:var(--sans); color:var(--ink); background:var(--bg); font-size:14px; }
+  button { font:inherit; cursor:pointer; }
+  input, select, textarea { font:inherit; color:var(--ink); }
+  .mono { font-family:var(--mono); }
+  /* ---------- top bar ---------- */
+  .top { height:56px; background:var(--ink); color:#fff; display:flex; align-items:center; padding:0 18px; gap:14px; position:sticky; top:0; z-index:5; }
+  .logo { width:34px; height:34px; border-radius:6px; background:var(--cobalt); display:grid; place-items:center; }
+  .brand { font-weight:700; font-size:19px; letter-spacing:.2px; }
+  .org { color:#AEBBC6; font-size:13px; }
+  .tag { margin-left:auto; border:1px solid var(--sun); color:var(--sun); font-family:var(--mono); font-size:11px; font-weight:700; padding:4px 10px; letter-spacing:1px; }
+  .who { display:flex; align-items:center; gap:10px; font-size:13px; }
+  .avatar { width:30px; height:30px; border-radius:50%; background:var(--steel); display:grid; place-items:center; }
+  .who b { font-weight:700; } .who span { color:#AEBBC6; }
+  .bell { position:relative; background:none; border:0; color:#fff; padding:6px; }
+  .bell .dot { position:absolute; top:0; right:0; background:var(--sun); color:var(--ink); font-size:10px; font-weight:700; border-radius:9px; min-width:17px; height:17px; display:grid; place-items:center; padding:0 4px; }
+  /* ---------- layout ---------- */
+  .shell { display:flex; min-height:calc(100vh - 56px); }
+  .side { width:220px; background:var(--ink2); padding:16px 12px; display:flex; flex-direction:column; gap:4px; flex-shrink:0; }
+  .side .lbl { color:#8FA0AD; font-size:10px; font-weight:700; letter-spacing:2px; padding:4px 10px 10px; }
+  .nav { display:flex; align-items:center; gap:10px; color:#CFD8DE; background:none; border:0; text-align:left; padding:10px 12px; border-radius:6px; font-size:14px; }
+  .nav:hover { background:rgba(255,255,255,.06); }
+  .nav.on { background:var(--cobalt); color:#fff; font-weight:700; }
+  .nav .count { margin-left:auto; background:var(--sun); color:var(--ink); border-radius:9px; font-size:11px; font-weight:700; padding:1px 7px; }
+  .side .spacer { flex:1; }
+  .main { flex:1; padding:22px 28px 40px; min-width:0; }
+  h1 { font-size:24px; margin:0 0 2px; } .sub { color:var(--muted); margin:0 0 18px; font-size:13px; }
+  .grid { display:grid; gap:16px; }
+  .g4 { grid-template-columns:repeat(4, 1fr); } .g2 { grid-template-columns:1fr 1fr; } .g32 { grid-template-columns:2fr 1fr; } .g23 { grid-template-columns:1fr 1.3fr; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px 18px; }
+  .card h2 { font-size:16px; margin:0 0 12px; display:flex; align-items:center; gap:8px; }
+  .kpi { display:flex; align-items:center; gap:14px; }
+  .kpi .ic { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; flex-shrink:0; }
+  .kpi .v { font-size:24px; font-weight:700; } .kpi .l { color:var(--muted); font-size:12px; }
+  /* ---------- tables ---------- */
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; color:var(--muted); font-size:11.5px; font-weight:700; background:#F4F6F8; padding:8px 10px; border-bottom:1px solid var(--line); }
+  td { padding:9px 10px; border-bottom:1px solid #EEF1F4; vertical-align:middle; }
+  tr.click { cursor:pointer; } tr.click:hover td { background:#F6F8FF; }
+  tr.hi td { background:var(--sun-l); }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  /* ---------- pills ---------- */
+  .pill { display:inline-block; padding:3px 9px; border-radius:11px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+  .p-ok { background:var(--green-l); color:var(--green); } .p-low { background:var(--red-l); color:var(--red); } .p-warn { background:var(--amber-l); color:var(--amber); }
+  .p-info { background:#E6ECF1; color:var(--steel); } .p-blue { background:#E4E9FB; color:var(--cobalt-d); }
+  /* ---------- forms ---------- */
+  .form { display:grid; grid-template-columns:1fr 1fr; gap:12px 16px; }
+  .form .full { grid-column:1 / -1; }
+  label.f { display:flex; flex-direction:column; gap:5px; font-size:12px; font-weight:700; color:var(--muted); }
+  label.f input, label.f select, label.f textarea { border:1px solid #C9D0DB; border-radius:6px; padding:9px 10px; font-size:14px; font-weight:400; background:#fff; }
+  label.f input:focus, label.f select:focus, label.f textarea:focus { outline:2px solid var(--cobalt); outline-offset:0; border-color:var(--cobalt); }
+  label.f input[readonly] { background:#F4F6F8; }
+  .check { display:flex; align-items:center; gap:8px; font-size:14px; }
+  .check input { width:18px; height:18px; accent-color:var(--green); }
+  .err { color:var(--red); font-size:12px; font-weight:700; min-height:0; }
+  .invalid { border-color:var(--red) !important; background:#FFF8F9 !important; }
+  .btn { border:1px solid var(--cobalt); background:var(--cobalt); color:#fff; font-weight:700; border-radius:6px; padding:10px 18px; font-size:14px; }
+  .btn:hover { background:var(--cobalt-d); }
+  .btn.sec { background:#fff; color:var(--ink2); border-color:#C9D0DB; } .btn.sec:hover { background:#F4F6F8; }
+  .btn.ok { background:var(--green); border-color:var(--green); } .btn.bad { background:#fff; color:var(--red); border-color:var(--red); }
+  .btn.sm { padding:5px 11px; font-size:12.5px; }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .banner { border-radius:8px; padding:12px 16px; margin-bottom:16px; display:flex; gap:12px; align-items:flex-start; font-size:13.5px; }
+  .b-sun { background:var(--sun-l); } .b-green { background:var(--green-l); } .b-red { background:var(--red-l); } .b-amber { background:var(--amber-l); }
+  .kv { display:grid; grid-template-columns:140px 1fr; gap:7px 10px; font-size:13.5px; } .kv dt { color:var(--muted); } .kv dd { margin:0; font-weight:700; }
+  .big { font-size:30px; font-weight:700; }
+  .muted { color:var(--muted); } .small { font-size:12px; }
+  .search { display:flex; gap:8px; margin-bottom:12px; }
+  .search input { flex:1; border:1.5px solid var(--cobalt); border-radius:6px; padding:9px 12px; font-size:14px; }
+  .timeline { display:flex; justify-content:space-between; position:relative; margin:8px 10px 4px; }
+  .timeline:before { content:""; position:absolute; top:13px; left:30px; right:30px; height:3px; background:#DDE3E8; }
+  .step { position:relative; text-align:center; flex:1; font-size:11.5px; color:var(--muted); }
+  .step i { display:grid; place-items:center; width:28px; height:28px; margin:0 auto 6px; border-radius:50%; background:#fff; border:2px solid #C9D0DB; font-style:normal; color:#fff; font-weight:700; position:relative; }
+  .step.done i { background:var(--green); border-color:var(--green); } .step.cur i { background:var(--cobalt); border-color:var(--cobalt); } .step.cur { color:var(--cobalt-d); font-weight:700; }
+  .step.rej i { background:var(--red); border-color:var(--red); } .step.rej { color:var(--red); font-weight:700; }
+  .bars .b { display:grid; grid-template-columns:110px 1fr 70px; gap:10px; align-items:center; margin:9px 0; font-size:12.5px; }
+  .bars .track { background:#EEF1F4; height:18px; border-radius:3px; overflow:hidden; } .bars .fill { height:100%; background:var(--steel); }
+  .toast { position:fixed; right:22px; top:70px; background:var(--ink); color:#fff; padding:12px 16px; border-radius:8px; max-width:380px; box-shadow:0 6px 24px rgba(0,0,0,.25); font-size:13.5px; z-index:20; border-left:0; }
+  .toast b { color:var(--sun); }
+  .panel { position:fixed; right:22px; top:66px; width:360px; max-height:70vh; overflow:auto; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 30px rgba(0,0,0,.18); z-index:15; }
+  .panel h3 { margin:0; padding:12px 16px; font-size:14px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; }
+  .note { padding:11px 16px; border-bottom:1px solid #EEF1F4; font-size:13px; } .note .t { color:var(--muted); font-size:11.5px; margin-top:3px; } .note.unread { background:#F6F8FF; }
+  .guide { position:fixed; right:16px; bottom:16px; width:230px; background:#132440; color:#D5DEEA; border-radius:8px; padding:10px 12px; font-size:11.5px; z-index:6; }
+  .guide b { color:var(--sun); font-family:var(--mono); letter-spacing:1px; font-size:10.5px; }
+  .guide ol { margin:6px 0 8px 16px; padding:0; } .guide li { margin:2px 0; } .guide li.doneg { color:#7F93AE; text-decoration:line-through; }
+  .guide button { background:none; border:1px solid #3A5A86; color:#D5DEEA; border-radius:4px; padding:3px 8px; font-size:11px; }
+  /* ---------- login ---------- */
+  .login { display:grid; grid-template-columns:420px 1fr; min-height:100vh; }
+  .login .l { background:var(--ink); color:#fff; padding:60px 48px; display:flex; flex-direction:column; gap:20px;
+    background-image:linear-gradient(#14243A 1px, transparent 1px), linear-gradient(90deg, #14243A 1px, transparent 1px); background-size:24px 24px; }
+  .login .r { padding:60px 64px; max-width:720px; }
+  .feat { display:flex; gap:12px; align-items:center; font-size:15px; }
+  .rolecard { display:flex; align-items:center; gap:14px; width:100%; text-align:left; background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:12px; }
+  .rolecard:hover { border-color:var(--cobalt); box-shadow:0 0 0 3px #E4E9FB; }
+  .rolecard .ic { width:42px; height:42px; border-radius:50%; display:grid; place-items:center; background:var(--steel); flex-shrink:0; }
+  .rolecard b { display:block; font-size:15px; } .rolecard span { color:var(--muted); font-size:12.5px; }
+  .rolecard .go { margin-left:auto; color:var(--cobalt); font-size:22px; font-weight:700; }
+  @media (max-width: 1000px) { .g4 { grid-template-columns:1fr 1fr; } .g32, .g23, .g2 { grid-template-columns:1fr; } .login { grid-template-columns:1fr; } .guide { display:none; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* ==========================================================================
+   StockPoint prototype · Apex Precision Components (hypothetical company)
+   All people, parts, suppliers and numbers are fictional sample data.
+   Data is kept in memory only: reloading the page resets the demo.
+   ========================================================================== */
+
+/* LOGIC START ------------------------------------------------------------ */
+const APPROVAL_LIMIT = 5000;
+const USERS = {
+  clerk: { id:'U1', name:'Dana Ruiz', role:'Stockroom Clerk', key:'clerk' },
+  purch: { id:'U2', name:'Marcus Lee', role:'Purchasing Agent', key:'purch' },
+  mgr:   { id:'U3', name:'Priya Shah', role:'Operations Manager', key:'mgr' },
+};
+// Menus per role (role-based access, FR1)
+const MENUS = {
+  clerk: [['dash','Dashboard','warehouse'],['issue','Issue Stock','box'],['receive','Receive Stock','truck']],
+  purch: [['alerts','Low-Stock & POs','alert'],['suppliers','Suppliers','users']],
+  mgr:   [['approvals','Approvals','check'],['reports','Reports','chart']],
+};
+
+function seed() {
+  const now = new Date();
+  const ago = h => new Date(now.getTime() - h * 3600e3).toISOString();
+  return {
+    // "other" = the rest of the 2,486-SKU stockroom that is not listed individually in this demo
+    categories: [
+      { id:'C1', name:'Raw material', otherSkus:311, otherValue:230161 },
+      { id:'C2', name:'Fasteners', otherSkus:1420, otherValue:61500 },
+      { id:'C3', name:'Tooling', otherSkus:388, otherValue:55200 },
+      { id:'C4', name:'Consumables', otherSkus:205, otherValue:29600 },
+      { id:'C5', name:'MRO', otherSkus:151, otherValue:21900 },
+    ],
+    suppliers: [
+      { id:'S1', name:'Summit Aerospace Metals', category:'Raw material', contact:'A. Novak', leadDays:10, onTime:96, approved:true },
+      { id:'S2', name:'Aerofast Supply Co.', category:'Fasteners', contact:'R. Patel', leadDays:5, onTime:98, approved:true },
+      { id:'S3', name:'Midwest Tooling', category:'Cutting tools', contact:'K. Brooks', leadDays:7, onTime:91, approved:true },
+      { id:'S4', name:'Industrial Chem Direct', category:'Consumables', contact:'L. Chen', leadDays:4, onTime:88, approved:true },
+      { id:'S5', name:'Great Lakes Alloys', category:'Raw material', contact:'T. Moore', leadDays:14, onTime:null, approved:false },
+    ],
+    items: [
+      { id:'I1', pn:'RM-TI64-PL025', desc:'Ti-6Al-4V plate, 0.25" × 12" × 24"', cat:'C1', uom:'Sheet', cost:685, onHand:6, rop:4, roq:10, bin:'C-02-04', sup:'S1', trace:true, lots:[{ lot:'HT-87455', qty:6 }] },
+      { id:'I2', pn:'RM-TI64-PL050', desc:'Ti-6Al-4V plate, 0.50" × 12" × 24"', cat:'C1', uom:'Sheet', cost:1240, onHand:5, rop:3, roq:6, bin:'C-02-05', sup:'S1', trace:true, lots:[{ lot:'HT-86120', qty:5 }] },
+      { id:'I3', pn:'RM-TI64-BR100', desc:'Ti-6Al-4V bar, 1.00" dia × 144"', cat:'C1', uom:'Bar', cost:910, onHand:2, rop:1, roq:4, bin:'C-04-01', sup:'S1', trace:true, lots:[{ lot:'HT-85977', qty:2 }] },
+      { id:'I4', pn:'RM-AL6061-BR10', desc:'6061-T6 aluminum bar, 1.0" dia × 144"', cat:'C1', uom:'Bar', cost:74, onHand:9, rop:10, roq:30, bin:'B-01-03', sup:'S5', trace:true, lots:[{ lot:'AL-55102', qty:9 }] },
+      { id:'I5', pn:'FA-MS24693-274', desc:'Screw, flat head #10-32 × 0.50"', cat:'C2', uom:'Each', cost:0.42, onHand:140, rop:150, roq:1000, bin:'F-11-02', sup:'S2', trace:false, lots:[] },
+      { id:'I6', pn:'FA-NAS1149-03', desc:'Washer, flat 0.190"', cat:'C2', uom:'Each', cost:0.09, onHand:820, rop:1000, roq:5000, bin:'F-12-07', sup:'S2', trace:false, lots:[] },
+      { id:'I7', pn:'TL-EM050-4FL', desc:'Carbide end mill, 0.50" 4-flute', cat:'C3', uom:'Each', cost:96, onHand:2, rop:3, roq:6, bin:'T-03-01', sup:'S3', trace:false, lots:[] },
+      { id:'I8', pn:'TL-DR0250-CB', desc:'Carbide drill, 0.250"', cat:'C3', uom:'Each', cost:38, onHand:14, rop:6, roq:12, bin:'T-03-04', sup:'S3', trace:false, lots:[] },
+      { id:'I9', pn:'CN-LOC242-50ML', desc:'Threadlocker, medium strength, 50 mL', cat:'C4', uom:'Bottle', cost:21, onHand:4, rop:6, roq:12, bin:'K-01-02', sup:'S4', trace:false, lots:[] },
+      { id:'I10', pn:'CN-PR1422-B2', desc:'Sealant PR-1422 B-2, 6 oz cartridge', cat:'C4', uom:'Cartridge', cost:58, onHand:3, rop:4, roq:10, bin:'K-02-01', sup:'S4', trace:true, lots:[{ lot:'SL-23091', qty:3 }] },
+      { id:'I11', pn:'MR-GLV-NIT-L', desc:'Nitrile gloves, large, box of 100', cat:'C5', uom:'Box', cost:14, onHand:22, rop:10, roq:30, bin:'M-01-01', sup:'S4', trace:false, lots:[] },
+    ],
+    pos: [
+      { id:'PO-3097', sup:'S4', created:'U2', createdAt:ago(330), status:'Sent', approvedBy:null, lines:[{ item:'I11', qty:30, price:14, rec:0 }] },
+      { id:'PO-3101', sup:'S3', created:'U2', createdAt:ago(220), status:'Partially received', approvedBy:null, lines:[{ item:'I8', qty:24, price:38, rec:12 }] },
+      { id:'PO-3104', sup:'S2', created:'U2', createdAt:ago(140), status:'Sent', approvedBy:null, lines:[{ item:'I6', qty:5000, price:0.09, rec:0 }, { item:'I5', qty:2000, price:0.42, rec:0 }] },
+      { id:'PO-3106', sup:'S3', created:'U2', createdAt:ago(20), status:'Pending approval', approvedBy:null, lines:[{ item:'I7', qty:50, price:108.40, rec:0 }] },
+    ],
+    alerts: [
+      { id:'A1', item:'I5', at:ago(30), status:'Open', po:'PO-3104' },
+      { id:'A2', item:'I6', at:ago(150), status:'Open', po:'PO-3104' },
+      { id:'A3', item:'I7', at:ago(22), status:'Open', po:'PO-3106' },
+      { id:'A4', item:'I9', at:ago(50), status:'Open', po:null },
+      { id:'A5', item:'I4', at:ago(70), status:'Open', po:null },
+      { id:'A6', item:'I10', at:ago(5), status:'Open', po:null },
+    ],
+    tx: [
+      { id:'TX-58190', at:ago(52), type:'Issue', item:'I1', qty:-2, ref:'WO-24102', lot:'HT-87455', user:'U1' },
+      { id:'TX-58204', at:ago(6), type:'Issue', item:'I9', qty:-2, ref:'WO-24110', lot:'', user:'U1' },
+      { id:'TX-58212', at:ago(3), type:'Receipt', item:'I8', qty:12, ref:'PO-3101', lot:'', user:'U1' },
+    ],
+    notes: [ { to:'mgr', at:ago(20), text:'PO-3106 ($5,420.00) from Midwest Tooling needs your approval.', read:false } ],
+    seq: { po:3108, tx:58231, rc:20977, alert:7 },
+    otherOpenPOs: 8, txTodayBase: 36, stockoutHistory: [['Jul',4],['Aug',3],['Sep',4],['Oct',2],['Nov',1],['Dec',0]],
+  };
+}
+
+const byId = (arr, id) => arr.find(x => x.id === id);
+const money = v => '$' + v.toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
+const poTotal = po => Math.round(po.lines.reduce((a, l) => a + l.qty * l.price, 0) * 100) / 100;
+const openAlertFor = (st, itemId) => st.alerts.find(a => a.item === itemId && a.status === 'Open');
+const notify = (st, to, text) => st.notes.unshift({ to, at:new Date().toISOString(), text, read:false });
+
+function kpis(st) {
+  const listedSkus = st.items.length, other = st.categories.reduce((a, c) => a + c.otherSkus, 0);
+  const openPOs = st.pos.filter(p => !['Received','Rejected'].includes(p.status)).length + st.otherOpenPOs;
+  const today = new Date().toDateString();
+  const txToday = st.txTodayBase + st.tx.filter(t => new Date(t.at).toDateString() === today).length;
+  return { skus:listedSkus + other, low:st.alerts.filter(a => a.status === 'Open').length, openPOs, txToday, value:inventoryValue(st).total };
+}
+function inventoryValue(st) {
+  const rows = st.categories.map(c => ({ name:c.name, value: c.otherValue + st.items.filter(i => i.cat === c.id).reduce((a, i) => a + i.onHand * i.cost, 0) }));
+  return { rows, total: rows.reduce((a, r) => a + r.value, 0) };
+}
+function search(st, q) {
+  q = (q || '').trim().toLowerCase();
+  if (!q) return [];
+  return st.items.filter(i => [i.pn, i.desc, i.bin, byId(st.categories, i.cat).name].some(f => f.toLowerCase().includes(q)));
+}
+
+// FR3 + FR4: issue stock to a work order; creates a low-stock alert when on hand <= reorder point
+function issueStock(st, f, user) {
+  const e = {}; const item = byId(st.items, f.item); const qty = Number(f.qty);
+  if (!item) e.item = 'Choose a part.';
+  if (!Number.isInteger(qty) || qty < 1) e.qty = 'Enter a whole number of 1 or more.';
+  else if (item && qty > item.onHand) e.qty = `Only ${item.onHand} ${item.uom.toLowerCase()}(s) on hand.`;
+  if (!/^WO-\d{5}$/.test((f.wo || '').trim())) e.wo = 'Work order is required (format WO-12345).';
+  if (!f.to) e.to = 'Choose where the parts are going.';
+  if (item && item.trace) {
+    const lot = item.lots.find(l => l.lot === f.lot);
+    if (!lot) e.lot = 'Choose the lot / heat number (required for traceable material).';
+    else if (Number.isInteger(qty) && qty > lot.qty) e.lot = `Lot ${lot.lot} only has ${lot.qty}.`;
+  }
+  if (Object.keys(e).length) return { ok:false, errors:e };
+  const before = item.onHand;
+  item.onHand -= qty;
+  if (item.trace) { const lot = item.lots.find(l => l.lot === f.lot); lot.qty -= qty; item.lots = item.lots.filter(l => l.qty > 0); }
+  const tx = { id:'TX-' + (st.seq.tx++), at:new Date().toISOString(), type:'Issue', item:item.id, qty:-qty, ref:f.wo.trim(), lot:f.lot || '', user:user.id, note:f.to };
+  st.tx.unshift(tx);
+  let alert = null;
+  if (item.onHand <= item.rop && !openAlertFor(st, item.id)) {
+    alert = { id:'A' + (st.seq.alert++), item:item.id, at:tx.at, status:'Open', po:null, by:user.name, before, after:item.onHand, wo:tx.ref };
+    st.alerts.unshift(alert);
+    notify(st, 'purch', `Low-stock alert: ${item.pn} is at ${item.onHand} (reorder point ${item.rop}) after ${user.name} issued ${qty} to ${tx.ref}.`);
+  }
+  return { ok:true, tx, before, after:item.onHand, alert };
+}
+
+// FR5: create a PO; totals over the approval limit go to the Operations Manager
+function createPO(st, f, user) {
+  const e = {}; const sup = byId(st.suppliers, f.sup); const item = byId(st.items, f.item);
+  const qty = Number(f.qty), price = Number(f.price);
+  if (!sup) e.sup = 'Choose a supplier.'; else if (!sup.approved) e.sup = `${sup.name} is not an approved supplier yet.`;
+  if (!item) e.item = 'Choose a part.';
+  if (!Number.isInteger(qty) || qty < 1) e.qty = 'Enter a whole number of 1 or more.';
+  if (!(price > 0)) e.price = 'Enter a unit price above $0.';
+  if (!f.need) e.need = 'Choose a required-by date.';
+  if (Object.keys(e).length) return { ok:false, errors:e };
+  const po = { id:'PO-' + (st.seq.po++), sup:sup.id, created:user.id, createdAt:new Date().toISOString(), need:f.need, status:'', approvedBy:null, lines:[{ item:item.id, qty, price, rec:0 }], history:[] };
+  const total = poTotal(po);
+  po.status = total > APPROVAL_LIMIT ? 'Pending approval' : 'Sent';
+  st.pos.unshift(po);
+  const al = openAlertFor(st, item.id); if (al) al.po = po.id;
+  if (po.status === 'Pending approval') notify(st, 'mgr', `${po.id} (${money(total)}) from ${sup.name} needs your approval. Requested by ${user.name}.`);
+  else notify(st, 'clerk', `${po.id} was sent to ${sup.name}. Expect delivery in about ${sup.leadDays} days.`);
+  return { ok:true, po, total };
+}
+
+function decidePO(st, id, approve, comment, user) {
+  const po = byId(st.pos, id);
+  if (!po || po.status !== 'Pending approval') return { ok:false, errors:{ po:'This PO is not waiting for approval.' } };
+  if (!approve && !(comment || '').trim()) return { ok:false, errors:{ comment:'Add a comment so Purchasing knows what to change.' } };
+  po.approvedBy = user.id; po.decision = { approve, comment:(comment || '').trim(), at:new Date().toISOString() };
+  const sup = byId(st.suppliers, po.sup);
+  if (approve) {
+    po.status = 'Sent';
+    notify(st, 'purch', `${po.id} was approved by ${user.name} and emailed to ${sup.name}.`);
+    notify(st, 'clerk', `${po.id} was approved and sent to ${sup.name}. It is now an expected delivery.`);
+  } else {
+    po.status = 'Rejected';
+    const al = st.alerts.find(a => a.po === po.id && a.status === 'Open'); if (al) al.po = null;
+    notify(st, 'purch', `${po.id} was returned by ${user.name}: "${po.decision.comment}"`);
+  }
+  return { ok:true, po };
+}
+
+// FR3 + FR6: receive against a PO, with lot/heat and material cert required for traceable material
+function receivePO(st, f, user) {
+  const e = {}; const po = byId(st.pos, f.po);
+  if (!po || !['Sent','Partially received'].includes(po.status)) { e.po = 'Choose an approved, open purchase order.'; return { ok:false, errors:e }; }
+  const line = po.lines[Number(f.line || 0)]; const item = byId(st.items, line.item); const left = line.qty - line.rec; const qty = Number(f.qty);
+  if (!Number.isInteger(qty) || qty < 1) e.qty = 'Enter a whole number of 1 or more.';
+  else if (qty > left) e.qty = `Only ${left} still due on this PO.`;
+  if (item.trace && !/^[A-Z]{2}-\d{4,6}$/.test((f.lot || '').trim().toUpperCase())) e.lot = 'Heat / lot number is required (for example HT-88213).';
+  if (item.trace && !f.cert) e.cert = 'Attach the material cert before posting.';
+  if (!f.insp) e.insp = 'Receiving inspection must pass before stock is put away.';
+  if (Object.keys(e).length) return { ok:false, errors:e };
+  const before = item.onHand; item.onHand += qty; line.rec += qty;
+  const lotNo = (f.lot || '').trim().toUpperCase();
+  if (item.trace) { const l = item.lots.find(x => x.lot === lotNo); if (l) l.qty += qty; else item.lots.push({ lot:lotNo, qty }); }
+  if (f.bin) item.bin = f.bin;
+  const full = po.lines.every(l => l.rec >= l.qty);
+  po.status = full ? 'Received' : 'Partially received';
+  const tx = { id:'TX-' + (st.seq.tx++), at:new Date().toISOString(), type:'Receipt', item:item.id, qty, ref:po.id, lot:lotNo, user:user.id, rc:'RC-' + (st.seq.rc++), cert: f.cert ? `C_of_C_${lotNo || po.id}.pdf` : '' };
+  st.tx.unshift(tx);
+  let cleared = false;
+  const al = openAlertFor(st, item.id);
+  if (al && item.onHand > item.rop) { al.status = 'Cleared'; al.clearedAt = tx.at; cleared = true; }
+  notify(st, 'purch', `${po.id}: ${qty} ${item.uom.toLowerCase()}(s) of ${item.pn} received by ${user.name}.${full ? ' PO closed.' : ''}`);
+  return { ok:true, tx, before, after:item.onHand, po, cleared, item };
+}
+/* LOGIC END -------------------------------------------------------------- */
+
+/* ---------------------------- icons ------------------------------------- */
+const P = {
+  box:'<path d="M12 2 L21 7 L21 17 L12 22 L3 17 L3 7 Z M3 7 L12 12 L21 7 M12 12 L12 22"/>',
+  warehouse:'<path d="M2 21 V8.5 L12 3 L22 8.5 V21"/><path d="M6 21 V12 H18 V21 M6 16.5 H18"/>',
+  truck:'<rect x="1.5" y="6" width="12.5" height="10"/><path d="M14 9.5 H18 L21.5 13 V16 H14 Z"/><circle cx="6" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>',
+  alert:'<path d="M12 3 L22 20 L2 20 Z"/><path d="M12 9.5 L12 14"/><circle cx="12" cy="17" r="0.6"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20 C2.5 15.5 5.5 13.5 9 13.5 C12.5 13.5 15.5 15.5 15.5 20"/><circle cx="17" cy="7" r="2.8"/><path d="M16 12.5 C19.5 12.5 22 14.5 22 18"/>',
+  check:'<path d="M4.5 12.5 L10 18 L20 6.5"/>',
+  chart:'<path d="M5 20 V11 M10 20 V5 M15 20 V13 M20 20 V8 M2 20.5 H22"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21 C4 16.5 7.5 14 12 14 C16.5 14 20 16.5 20 21"/>',
+  doc:'<path d="M6 2 H14 L19 7 V22 H6 Z"/><path d="M14 2 V7 H19 M9 12 H16 M9 16 H16"/>',
+  scan:'<path d="M3 8 V3 H8 M16 3 H21 V8 M21 16 V21 H16 M8 21 H3 V16"/><path d="M7 8 V16 M10 8 V16 M13 8 V16 M16.5 8 V16"/>',
+  lock:'<rect x="4.5" y="11" width="15" height="10" rx="2"/><path d="M8 11 V7.5 A4 4 0 0 1 16 7.5 V11"/>',
+  bell:'<path d="M6 16 V11 A6 6 0 0 1 18 11 V16 L20 18 H4 Z"/><path d="M10 21 H14"/>',
+  search:'<circle cx="10" cy="10" r="6.5"/><path d="M15 15 L21.5 21.5"/>',
+  clip:'<rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M8.5 11 H15.5 M8.5 15 H15.5"/>',
+};
+const ic = (n, c = '#fff', s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+
+/* ---------------------------- UI state ---------------------------------- */
+let ST = seed();
+let UI = { user:null, view:'login', q:'Ti-6Al-4V', item:null, issue:{}, po:{}, rec:{}, sel:null, errors:{}, result:null, panel:false, toast:null, guide:true, done:new Set() };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const fmtT = iso => { const d = new Date(iso); return d.toLocaleDateString('en-US', { month:'2-digit', day:'2-digit' }) + ' ' + d.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' }); };
+const userName = id => Object.values(USERS).find(u => u.id === id)?.name || id;
+const pillFor = s => ({ 'Sent':'p-info', 'Pending approval':'p-warn', 'Partially received':'p-warn', 'Received':'p-ok', 'Rejected':'p-low', 'Open':'p-low', 'Cleared':'p-ok' }[s] || 'p-info');
+const fieldErr = k => UI.errors[k] ? `<div class="err">${esc(UI.errors[k])}</div>` : '';
+const bad = k => UI.errors[k] ? 'invalid' : '';
+
+function go(view, extra = {}) { Object.assign(UI, { view, errors:{}, result:null }, extra); render(); window.scrollTo(0, 0); }
+function toast(html) { UI.toast = html; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { UI.toast = null; render(); }, 5200); }
+function mark(step) { UI.done.add(step); }
+
+/* ---------------------------- views ------------------------------------- */
+function viewLogin() {
+  const roles = [['clerk','Stockroom Clerk','Search, issue and receive stock','warehouse','#2D4FD6'],['purch','Purchasing Agent','Low-stock alerts, purchase orders, suppliers','doc','#4A6283'],['mgr','Operations Manager','Approvals and reports','chart','#4A6283']];
+  return `<div class="login"><div class="l">
+    <div class="row" style="gap:14px"><div class="logo" style="width:52px;height:52px">${ic('box','#fff',30)}</div><div class="brand" style="font-size:32px">StockPoint</div></div>
+    <div style="color:#CFD8DE;font-size:17px;line-height:1.45">Real-time inventory for the shop floor, stockroom and purchasing team at Apex Precision Components.</div>
+    ${[['warehouse','Live on-hand quantities'],['alert','Automatic low-stock alerts'],['doc','PO approval routing over $5,000'],['scan','Lot & cert traceability (AS9100)']].map(([i,t]) => `<div class="feat">${ic(i,'#FFC845',22)}${t}</div>`).join('')}
+    <div style="margin-top:auto" class="tag" >WORKING PROTOTYPE · SAMPLE DATA</div>
+  </div><div class="r">
+    <h1 style="font-size:30px">Sign in</h1><p class="sub">In the real system employees use their Apex company account (single sign-on with MFA).</p>
+    <p style="font-weight:700;color:#1E3350;margin:26px 0 12px">Prototype: choose a role to sign in</p>
+    ${roles.map(([k,r,d,i,c]) => `<button class="rolecard" data-act="login" data-role="${k}"><div class="ic" style="background:${c}">${ic(i)}</div><div><b>Sign in as ${r}</b><span>${USERS[k].name} · ${d}</span></div><div class="go">›</div></button>`).join('')}
+    <p class="muted small" style="margin-top:22px">All people, parts, suppliers and figures are fictional. Data lives in this browser tab only: reload the page or use “Reset demo” to start over.</p>
+  </div></div>`;
+}
+
+function shell(content) {
+  const u = UI.user, menu = MENUS[u.key];
+  const unread = ST.notes.filter(n => n.to === u.key && !n.read).length;
+  const counts = { alerts: ST.alerts.filter(a => a.status === 'Open' && !a.po).length, approvals: ST.pos.filter(p => p.status === 'Pending approval').length, receive: ST.pos.filter(p => ['Sent','Partially received'].includes(p.status)).length };
+  return `<div class="top"><div class="logo">${ic('box','#fff',20)}</div><div class="brand">StockPoint</div><div class="org">Apex Precision Components · Inventory</div>
+    <div class="tag">WORKING PROTOTYPE</div>
+    <button class="bell" data-act="panel" title="Notifications" aria-label="Notifications">${ic('bell','#fff',20)}${unread ? `<span class="dot">${unread}</span>` : ''}</button>
+    <div class="who"><div class="avatar">${ic('user','#fff',16)}</div><div><b>${u.name}</b> <span>· ${u.role}</span></div></div></div>
+  <div class="shell"><nav class="side"><div class="lbl">MENU</div>
+    ${menu.map(([v,l,i]) => `<button class="nav ${UI.view === v || (v === 'dash' && UI.view === 'item') || (v === 'alerts' && UI.view === 'newpo') ? 'on' : ''}" data-act="nav" data-view="${v}">${ic(i, UI.view === v ? '#fff' : '#CFD8DE')}${l}${counts[v] ? `<span class="count">${counts[v]}</span>` : ''}</button>`).join('')}
+    <div class="spacer"></div>
+    <button class="nav" data-act="reset">${ic('clip','#CFD8DE')}Reset demo</button>
+    <button class="nav" data-act="logout">${ic('lock','#CFD8DE')}Sign out</button></nav>
+  <main class="main">${content}</main></div>
+  ${UI.panel ? notePanel() : ''}`;
+}
+
+function notePanel() {
+  const mine = ST.notes.filter(n => n.to === UI.user.key);
+  return `<div class="panel"><h3>Notifications <button class="btn sec sm" data-act="panel">Close</button></h3>
+    ${mine.length ? mine.map(n => `<div class="note ${n.read ? '' : 'unread'}">${esc(n.text)}<div class="t">${fmtT(n.at)}</div></div>`).join('') : '<div class="note muted">No notifications yet.</div>'}</div>`;
+}
+
+function banners() {
+  const mine = ST.notes.filter(n => n.to === UI.user.key && !n.read).slice(0, 2);
+  return mine.map(n => `<div class="banner b-sun">${ic('bell','#9A7500',18)}<div><b>New · ${fmtT(n.at)}</b><br>${esc(n.text)}</div><button class="btn sec sm" style="margin-left:auto" data-act="read">Mark read</button></div>`).join('');
+}
+
+function kpiCards(k) {
+  return `<div class="grid g4" style="margin-bottom:16px">
+    ${[[k.skus.toLocaleString(),'Active SKUs','box','#4A6283'],[k.low,'Items at/below reorder point','alert','#C8102E'],[k.openPOs,'Open purchase orders','doc','#C79A00'],[k.txToday,'Transactions today','check','#2E7D4F']]
+      .map(([v,l,i,c]) => `<div class="card kpi"><div class="ic" style="background:${c}">${ic(i,'#fff',20)}</div><div><div class="v">${v}</div><div class="l">${l}</div></div></div>`).join('')}</div>`;
+}
+
+function viewDash() {
+  const k = kpis(ST), res = search(ST, UI.q), open = ST.alerts.filter(a => a.status === 'Open');
+  return `<h1>Good ${new Date().getHours() < 12 ? 'morning' : 'afternoon'}, ${UI.user.name.split(' ')[0]}</h1><p class="sub">Stockroom overview · Main Plant</p>
+  ${banners()}${kpiCards(k)}
+  <div class="grid g32"><div class="card"><h2>${ic('search','#1E3350')} Inventory search</h2>
+    <form class="search" data-act="search"><input id="q" value="${esc(UI.q)}" placeholder="Part number, description, category or bin" aria-label="Search inventory"><button class="btn">Search</button></form>
+    ${UI.q.trim() ? `<div class="small muted" style="margin-bottom:6px">${res.length} result${res.length === 1 ? '' : 's'} for “${esc(UI.q)}”. Click a row to open the item.</div>
+    <table><tr><th>Part number</th><th>Description</th><th>Bin</th><th class="num">On hand</th><th class="num">Reorder pt</th><th>Status</th><th></th></tr>
+    ${res.map(i => `<tr class="click" data-act="item" data-id="${i.id}"><td class="mono"><b>${i.pn}</b></td><td>${esc(i.desc)}</td><td class="mono">${i.bin}</td><td class="num"><b>${i.onHand}</b></td><td class="num">${i.rop}</td>
+      <td>${i.onHand <= i.rop ? '<span class="pill p-low">Low</span>' : '<span class="pill p-ok">In stock</span>'}</td><td><button class="btn sm" data-act="issueFor" data-id="${i.id}">Issue ›</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">No matching items.</td></tr>'}</table>` : '<div class="muted">Type a search above.</div>'}
+  </div>
+  <div class="card"><h2>${ic('alert','#C8102E')} Low-stock alerts (${open.length})</h2>
+    ${open.map(a => { const i = byId(ST.items, a.item); return `<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid #EEF1F4"><div><div class="mono"><b>${i.pn}</b></div><div class="small muted">${esc(i.desc.split(',')[0])}${a.po ? ' · ' + a.po : ''}</div></div><b style="color:#C8102E">${i.onHand} / ${i.rop}</b></div>`; }).join('')}
+    <div class="row" style="margin-top:14px"><button class="btn sec" data-act="nav" data-view="receive">Receive shipment</button></div></div></div>`;
+}
+
+function viewItem() {
+  const i = byId(ST.items, UI.item), sup = byId(ST.suppliers, i.sup), txs = ST.tx.filter(t => t.item === i.id).slice(0, 6);
+  return `<div class="row" style="justify-content:space-between"><div><h1 class="mono">${i.pn}</h1><p class="sub">${esc(i.desc)} · ${byId(ST.categories, i.cat).name}</p></div><button class="btn sec" data-act="nav" data-view="dash">‹ Back to search</button></div>
+  <div class="grid g2"><div class="card"><h2>Item details</h2><dl class="kv">
+    <dt>Unit of measure</dt><dd>${i.uom}</dd><dt>Unit cost</dt><dd>${money(i.cost)}</dd><dt>Bin location</dt><dd class="mono">${i.bin}</dd>
+    <dt>Preferred supplier</dt><dd>${sup.name}</dd><dt>Lead time</dt><dd>${sup.leadDays} business days</dd>
+    <dt>Traceability</dt><dd>${i.trace ? 'Lot/heat + material cert required' : 'Not lot-controlled'}</dd>
+    ${i.trace ? `<dt>Lots on hand</dt><dd class="mono">${i.lots.map(l => `${l.lot} (${l.qty})`).join(', ') || '—'}</dd>` : ''}</dl></div>
+  <div class="card"><h2>Stock level <span class="pill ${i.onHand <= i.rop ? 'p-low' : 'p-ok'}" style="margin-left:auto">${i.onHand <= i.rop ? 'At/below reorder point' : 'In stock'}</span></h2>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">${[[i.onHand,'On hand'],[i.rop,'Reorder point'],[i.roq,'Reorder qty']].map(([v,l]) => `<div><div class="big">${v}</div><div class="small muted">${l}</div></div>`).join('')}</div>
+    <button class="btn" data-act="issueFor" data-id="${i.id}">Issue stock</button>
+    <p class="small muted">A low-stock alert is created automatically when on hand drops to or below the reorder point.</p></div></div>
+  <div class="card" style="margin-top:16px"><h2>Recent transactions (audit trail)</h2><table><tr><th>Date</th><th>ID</th><th>Type</th><th class="num">Qty</th><th>Reference</th><th>Lot / heat</th><th>By</th></tr>
+    ${txs.map(t => `<tr><td>${fmtT(t.at)}</td><td class="mono">${t.id}</td><td>${t.type}</td><td class="num">${t.qty > 0 ? '+' : ''}${t.qty}</td><td class="mono">${t.ref}</td><td class="mono">${t.lot || '—'}</td><td>${userName(t.user)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No transactions yet.</td></tr>'}</table></div>`;
+}
+
+function viewIssue() {
+  const f = UI.issue, item = byId(ST.items, f.item);
+  if (UI.result) {
+    const r = UI.result, it = byId(ST.items, r.tx.item);
+    return `<h1>Transaction posted</h1><p class="sub mono">${r.tx.id} · ${fmtT(r.tx.at)} · ${UI.user.name}</p>
+    <div class="banner b-green">${ic('check','#2E7D4F',22)}<div><b>${-r.tx.qty} ${it.uom.toLowerCase()}(s) of ${it.pn} issued to ${r.tx.ref}.</b><br>On hand updated: ${r.before} → ${r.after}${r.tx.lot ? ' · Lot ' + r.tx.lot : ''}. Saved to the audit log.</div></div>
+    ${r.alert ? `<div class="banner b-sun">${ic('alert','#9A7500',22)}<div><b>Low-stock alert created automatically.</b><br>On hand (${r.after}) is at or below the reorder point (${it.rop}). Purchasing was notified.</div></div>`
+      : (it.onHand <= it.rop ? `<div class="banner b-amber">${ic('alert','#9A7500',22)}<div>${it.pn} is still below its reorder point; an alert was already open, so no duplicate was created.</div></div>` : `<div class="banner" style="background:#fff;border:1px solid var(--line)">${ic('check','#4A6283',22)}<div>On hand is still above the reorder point (${it.rop}), so no alert was needed.</div></div>`)}
+    <div class="row"><button class="btn sec" data-act="nav" data-view="dash">Back to dashboard</button><button class="btn sec" data-act="newIssue">Issue more stock</button>
+      ${r.alert ? '<button class="btn" data-act="switch" data-role="purch">Demo: switch to Purchasing ›</button>' : ''}</div>`;
+  }
+  const after = item && Number.isInteger(Number(f.qty)) && f.qty !== '' ? item.onHand - Number(f.qty) : null;
+  return `<h1>Issue stock to work order</h1><p class="sub">Record parts leaving the stockroom so on-hand quantity stays accurate (FR3)</p>
+  <div class="grid g32"><div class="card"><form class="form" data-act="postIssue" novalidate>
+    <label class="f full">Part number *<select name="item" class="${bad('item')}" data-live="issue"><option value="">Choose a part…</option>${ST.items.map(i => `<option value="${i.id}" ${f.item === i.id ? 'selected' : ''}>${i.pn} · ${esc(i.desc)} (on hand ${i.onHand})</option>`).join('')}</select>${fieldErr('item')}</label>
+    <label class="f">Quantity to issue *<input name="qty" inputmode="numeric" value="${esc(f.qty ?? '')}" class="${bad('qty')}" data-live="issue">${fieldErr('qty')}</label>
+    <label class="f">Unit of measure<input value="${item ? item.uom : ''}" readonly></label>
+    <label class="f">Work order number *<input name="wo" value="${esc(f.wo ?? '')}" placeholder="WO-12345" class="${bad('wo')}" data-live="issue">${fieldErr('wo')}</label>
+    <label class="f">Issued to (cell / line) *<select name="to" class="${bad('to')}" data-live="issue"><option value="">Choose…</option>${['Line 1 – CNC Cell A','Line 2 – CNC Cell B','Line 3 – Assembly','Quality lab'].map(o => `<option ${f.to === o ? 'selected' : ''}>${o}</option>`).join('')}</select>${fieldErr('to')}</label>
+    ${item && item.trace ? `<label class="f full">Lot / heat number * (oldest lot first)<select name="lot" class="${bad('lot')}" data-live="issue"><option value="">Choose a lot…</option>${item.lots.map(l => `<option value="${l.lot}" ${f.lot === l.lot ? 'selected' : ''}>${l.lot} · ${l.qty} available</option>`).join('')}</select>${fieldErr('lot')}</label>` : ''}
+    <div class="full row"><button class="btn">Post transaction</button><button type="button" class="btn sec" data-act="nav" data-view="dash">Cancel</button></div>
+  </form></div>
+  <div><div class="card"><h2>Stock preview</h2>${item ? `<dl class="kv"><dt>On hand now</dt><dd>${item.onHand}</dd><dt>Issuing</dt><dd>− ${esc(f.qty || 0)}</dd>
+    <dt>On hand after</dt><dd style="color:${after !== null && after <= item.rop ? '#C8102E' : 'inherit'}">${after ?? '—'}</dd><dt>Reorder point</dt><dd>${item.rop}</dd></dl>` : '<div class="muted">Choose a part to see the preview.</div>'}</div>
+    ${item && after !== null && after >= 0 && after <= item.rop && !openAlertFor(ST, item.id) ? `<div class="banner b-sun" style="margin-top:16px">${ic('alert','#9A7500',20)}<div><b>Heads up</b><br>Posting this drops on hand to ${after}, at or below the reorder point. A low-stock alert will go to Purchasing automatically.</div></div>` : ''}</div></div>`;
+}
+
+function viewAlerts() {
+  const open = ST.alerts.filter(a => a.status === 'Open');
+  return `<h1>Low-stock alerts & purchase orders</h1><p class="sub">Items at or below their reorder point, with suggested order quantities (FR4, FR5)</p>${banners()}
+  <div class="card" style="margin-bottom:16px"><h2>${ic('alert','#C8102E')} Low-stock alerts (${open.length})</h2>
+  <table><tr><th>Part number</th><th>Description</th><th class="num">On hand</th><th class="num">Reorder pt</th><th class="num">Suggested qty</th><th>Preferred supplier</th><th>Raised</th><th></th></tr>
+  ${open.map(a => { const i = byId(ST.items, a.item), s = byId(ST.suppliers, i.sup); return `<tr class="${!a.po && a.by ? 'hi' : ''}"><td class="mono"><b>${i.pn}</b></td><td>${esc(i.desc)}</td><td class="num"><b>${i.onHand}</b></td><td class="num">${i.rop}</td><td class="num">${i.roq}</td><td>${s.name}${s.approved ? '' : ' <span class="pill p-warn">Not approved</span>'}</td><td class="small">${fmtT(a.at)}${a.by ? '<br>by ' + a.by : ''}</td>
+    <td>${a.po ? `<span class="pill p-blue">${a.po}</span>` : `<button class="btn sm" data-act="newPO" data-id="${i.id}">Create PO</button>`}</td></tr>`; }).join('')}</table></div>
+  <div class="card"><h2>Purchase orders</h2><table><tr><th>PO</th><th>Supplier</th><th>Items</th><th>Created</th><th class="num">Total</th><th>Status</th></tr>
+  ${ST.pos.map(p => `<tr><td class="mono"><b>${p.id}</b></td><td>${byId(ST.suppliers, p.sup).name}</td><td class="small">${p.lines.map(l => `${byId(ST.items, l.item).pn} × ${l.qty.toLocaleString()}`).join('<br>')}</td><td class="small">${fmtT(p.createdAt)}</td><td class="num">${money(poTotal(p))}</td>
+    <td><span class="pill ${pillFor(p.status)}">${p.status}</span>${p.decision && !p.decision.approve ? `<div class="small" style="color:#C8102E">“${esc(p.decision.comment)}”</div>` : ''}</td></tr>`).join('')}</table></div>`;
+}
+
+function viewNewPO() {
+  const f = UI.po, item = byId(ST.items, f.item), total = (Number(f.qty) || 0) * (Number(f.price) || 0);
+  if (UI.result) {
+    const p = UI.result.po;
+    return `<h1>${p.id} ${p.status === 'Sent' ? 'sent to supplier' : 'submitted for approval'}</h1><p class="sub">${byId(ST.suppliers, p.sup).name} · ${money(poTotal(p))}</p>
+    <div class="card" style="margin-bottom:16px"><h2>Status</h2>${poTimeline(p)}</div>
+    <div class="banner ${p.status === 'Sent' ? 'b-green' : 'b-sun'}">${ic(p.status === 'Sent' ? 'check' : 'clip', p.status === 'Sent' ? '#2E7D4F' : '#9A7500', 22)}<div>${p.status === 'Sent' ? `The total is within the ${money(APPROVAL_LIMIT)} limit, so the PO went straight to the supplier.` : `The total is over the ${money(APPROVAL_LIMIT)} limit, so Priya Shah (Operations Manager) has been asked to approve it.`}</div></div>
+    <div class="row"><button class="btn sec" data-act="nav" data-view="alerts">Back to purchase orders</button>${p.status === 'Pending approval' ? '<button class="btn" data-act="switch" data-role="mgr">Demo: switch to Manager ›</button>' : ''}</div>`;
+  }
+  const appr = ST.suppliers.filter(s => s.approved);
+  return `<h1>Create purchase order</h1><p class="sub">Draft PO-${ST.seq.po}${item ? ' · from the low-stock alert for ' + item.pn : ''}</p>
+  <div class="grid g32"><div class="card"><form class="form" data-act="postPO" novalidate>
+    <label class="f">Supplier * (approved suppliers only)<select name="sup" class="${bad('sup')}" data-live="po"><option value="">Choose…</option>${appr.map(s => `<option value="${s.id}" ${f.sup === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}</select>${fieldErr('sup')}</label>
+    <label class="f">Required by *<input type="date" name="need" value="${esc(f.need ?? '')}" class="${bad('need')}" data-live="po">${fieldErr('need')}</label>
+    <label class="f full">Part *<select name="item" class="${bad('item')}" data-live="po"><option value="">Choose…</option>${ST.items.map(i => `<option value="${i.id}" ${f.item === i.id ? 'selected' : ''}>${i.pn} · ${esc(i.desc)}</option>`).join('')}</select>${fieldErr('item')}</label>
+    <label class="f">Quantity *<input name="qty" inputmode="numeric" value="${esc(f.qty ?? '')}" class="${bad('qty')}" data-live="po">${fieldErr('qty')}</label>
+    <label class="f">Unit price *<input name="price" inputmode="decimal" value="${esc(f.price ?? '')}" class="${bad('price')}" data-live="po">${fieldErr('price')}</label>
+    <div class="full row" style="justify-content:flex-end;gap:16px"><span class="muted">PO total</span><span class="big" id="pototal">${money(total)}</span></div>
+    <div class="full banner ${total > APPROVAL_LIMIT ? 'b-amber' : 'b-green'}" id="poroute" style="margin:0">${ic('alert', total > APPROVAL_LIMIT ? '#9A7500' : '#2E7D4F', 18)}<div>${total > APPROVAL_LIMIT ? `Over the ${money(APPROVAL_LIMIT)} limit: this PO will go to the Operations Manager for approval before it is sent.` : `Within the ${money(APPROVAL_LIMIT)} limit: this PO will be sent to the supplier right away.`}</div></div>
+    <div class="full row"><button class="btn" id="posubmit">${total > APPROVAL_LIMIT ? 'Submit for approval' : 'Send to supplier'}</button><button type="button" class="btn sec" data-act="nav" data-view="alerts">Cancel</button></div>
+  </form></div>
+  <div class="card"><h2>Item</h2>${item ? `<dl class="kv"><dt>Part</dt><dd class="mono">${item.pn}</dd><dt>On hand</dt><dd>${item.onHand}</dd><dt>Reorder point</dt><dd>${item.rop}</dd><dt>Suggested qty</dt><dd>${item.roq}</dd><dt>Last cost</dt><dd>${money(item.cost)}</dd><dt>Cert required</dt><dd>${item.trace ? 'Yes' : 'No'}</dd></dl>` : '<div class="muted">Choose a part.</div>'}</div></div>`;
+}
+
+function poTimeline(p) {
+  const steps = ['Draft','Pending approval','Approved','Sent to supplier','Received'];
+  const needsAppr = poTotal(p) > APPROVAL_LIMIT;
+  let cur = { 'Pending approval':1, 'Sent':3, 'Partially received':4, 'Received':5, 'Rejected':2 }[p.status];
+  return `<div class="timeline">${steps.map((s, i) => {
+    let cls = i < cur ? 'done' : i === cur ? 'cur' : ''; let label = s;
+    if (p.status === 'Rejected' && i === 2) { cls = 'rej'; label = 'Returned'; }
+    if (!needsAppr && (i === 1 || i === 2)) label = s + ' (not needed)';
+    return `<div class="step ${cls}"><i>${i < cur && cls !== 'rej' ? '✓' : cls === 'rej' ? '!' : ''}</i>${label}</div>`; }).join('')}</div>`;
+}
+
+function viewApprovals() {
+  const pend = ST.pos.filter(p => p.status === 'Pending approval'); const sel = byId(ST.pos, UI.sel) || pend[0];
+  const done = ST.pos.filter(p => p.decision).slice(0, 5);
+  return `<h1>Pending approvals</h1><p class="sub">Purchase orders over ${money(APPROVAL_LIMIT)} need your approval (FR5)</p>${banners()}
+  <div class="grid g23"><div class="card"><h2>Waiting for you (${pend.length})</h2>
+    ${pend.length ? `<table><tr><th>PO</th><th>Supplier</th><th class="num">Total</th></tr>${pend.map(p => `<tr class="click ${sel && sel.id === p.id ? 'hi' : ''}" data-act="selPO" data-id="${p.id}"><td class="mono"><b>${p.id}</b></td><td>${byId(ST.suppliers, p.sup).name}</td><td class="num">${money(poTotal(p))}</td></tr>`).join('')}</table>` : '<div class="muted">Nothing waiting. Nice.</div>'}
+    ${done.length ? `<h2 style="margin-top:20px">Recent decisions</h2><table>${done.map(p => `<tr><td class="mono">${p.id}</td><td>${p.decision.approve ? '<span class="pill p-ok">Approved</span>' : '<span class="pill p-low">Returned</span>'}</td><td class="small">${fmtT(p.decision.at)}</td></tr>`).join('')}</table>` : ''}</div>
+  ${sel && sel.status === 'Pending approval' ? (() => { const l = sel.lines[0], it = byId(ST.items, l.item), al = ST.alerts.find(a => a.po === sel.id);
+    return `<div class="card"><h2 class="mono" style="font-size:20px">${sel.id} <span class="pill p-warn" style="margin-left:auto;font-family:var(--sans)">Pending</span></h2>
+    <dl class="kv"><dt>Requested by</dt><dd>${userName(sel.created)}, Purchasing</dd><dt>Supplier</dt><dd>${byId(ST.suppliers, sel.sup).name}</dd>
+      <dt>Item</dt><dd>${it.pn} × ${l.qty.toLocaleString()} ${it.uom.toLowerCase()}(s)</dd><dt>Unit price</dt><dd>${money(l.price)}</dd><dt>Total</dt><dd>${money(poTotal(sel))}</dd>
+      <dt>Reason</dt><dd>${al ? `Low-stock alert (${it.onHand} on hand, reorder point ${it.rop})` : 'Replenishment'}</dd>${sel.need ? `<dt>Needed by</dt><dd>${sel.need}</dd>` : ''}</dl>
+    <form data-act="decide" data-id="${sel.id}" novalidate style="margin-top:16px"><label class="f">Comment (required to reject)<textarea name="comment" rows="2" class="${bad('comment')}" placeholder="Approved – supports WO backlog"></textarea>${fieldErr('comment')}</label>
+    <div class="row" style="margin-top:12px"><button class="btn ok" name="d" value="approve" data-act="approve">Approve</button><button class="btn bad" name="d" value="reject" data-act="reject">Reject</button></div></form></div>`; })()
+  : `<div class="card"><h2>Details</h2><div class="muted">Select a purchase order.</div></div>`}</div>
+  ${UI.result ? `<div class="banner ${UI.result.po.status === 'Sent' ? 'b-green' : 'b-red'}" style="margin-top:16px">${ic(UI.result.po.status === 'Sent' ? 'check' : 'alert', UI.result.po.status === 'Sent' ? '#2E7D4F' : '#C8102E', 22)}<div><b>${UI.result.po.id} ${UI.result.po.status === 'Sent' ? 'approved and emailed to ' + byId(ST.suppliers, UI.result.po.sup).name : 'returned to Purchasing'}.</b>${poTimeline(UI.result.po)}</div></div>
+    ${UI.result.po.status === 'Sent' ? '<div class="row"><button class="btn" data-act="switch" data-role="clerk" data-view="receive">Demo: switch to Clerk to receive ›</button></div>' : ''}` : ''}`;
+}
+
+function viewReceive() {
+  const open = ST.pos.filter(p => ['Sent','Partially received'].includes(p.status));
+  if (UI.result) {
+    const r = UI.result;
+    return `<h1>Receipt posted</h1><p class="sub mono">${r.tx.rc} · ${r.po.id} · ${fmtT(r.tx.at)} · ${UI.user.name}</p>
+    <div class="banner b-green">${ic('check','#2E7D4F',22)}<div><b>${r.tx.qty} ${r.item.uom.toLowerCase()}(s) of ${r.item.pn} received into bin ${r.item.bin}.</b><br>${r.tx.lot ? `Heat/lot ${r.tx.lot} and ${r.tx.cert} saved to the item history and audit log.` : 'Saved to the item history and audit log.'}</div></div>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
+      <div class="card"><div class="big">${r.before} → ${r.after}</div><div class="muted small">On hand</div></div>
+      <div class="card"><div class="big" style="color:${r.cleared ? '#2E7D4F' : '#4A6283'}">${r.cleared ? 'Cleared' : (openAlertFor(ST, r.item.id) ? 'Still open' : 'None')}</div><div class="muted small">Low-stock alert</div></div>
+      <div class="card"><div class="big" style="color:#4A6283">${r.po.status === 'Received' ? 'Closed' : 'Partial'}</div><div class="muted small">${r.po.id} status</div></div></div>
+    <div class="card" style="margin-bottom:16px">${poTimeline(r.po)}</div>
+    <div class="row"><button class="btn sec" data-act="nav" data-view="dash">Back to dashboard</button><button class="btn sec" data-act="newRec">Receive another</button><button class="btn" data-act="switch" data-role="mgr" data-view="reports">Demo: switch to Manager reports ›</button></div>`;
+  }
+  const f = UI.rec, po = byId(ST.pos, f.po), line = po ? po.lines[0] : null, item = line ? byId(ST.items, line.item) : null;
+  return `<h1>Receive shipment</h1><p class="sub">Match the delivery to its PO and capture traceability data (FR3, FR6)</p>${banners()}
+  <div class="grid g32"><div class="card"><form class="form" data-act="postRec" novalidate>
+    <label class="f full">Purchase order *<select name="po" class="${bad('po')}" data-live="rec"><option value="">Choose an expected delivery…</option>${open.map(p => `<option value="${p.id}" ${f.po === p.id ? 'selected' : ''}>${p.id} · ${byId(ST.suppliers, p.sup).name} · ${byId(ST.items, p.lines[0].item).pn} × ${p.lines[0].qty - p.lines[0].rec} due</option>`).join('')}</select>${fieldErr('po')}</label>
+    ${item ? `<label class="f">Qty due<input value="${line.qty - line.rec}" readonly></label>
+    <label class="f">Qty received *<input name="qty" inputmode="numeric" value="${esc(f.qty ?? '')}" class="${bad('qty')}" data-live="rec">${fieldErr('qty')}</label>
+    <label class="f">Heat / lot number ${item.trace ? '*' : '(optional)'}<input name="lot" value="${esc(f.lot ?? '')}" placeholder="HT-88213" class="${bad('lot')}" data-live="rec">${fieldErr('lot')}</label>
+    <label class="f">Bin<input name="bin" value="${esc(f.bin ?? item.bin)}" data-live="rec"></label>
+    ${item.trace ? `<div class="full"><label class="check"><input type="checkbox" name="cert" ${f.cert ? 'checked' : ''} data-live="rec"> Material cert attached (C of C)</label>${fieldErr('cert')}</div>` : ''}
+    <div class="full"><label class="check"><input type="checkbox" name="insp" ${f.insp ? 'checked' : ''} data-live="rec"> Receiving inspection passed (qty, damage${item.trace ? ', cert match' : ''})</label>${fieldErr('insp')}</div>` : ''}
+    <div class="full row"><button class="btn" ${item ? '' : 'disabled'}>Post receipt</button><button type="button" class="btn sec" data-act="nav" data-view="dash">Cancel</button></div>
+  </form></div>
+  <div class="card"><h2>${ic('truck','#1E3350')} Expected deliveries (${open.length})</h2>
+    ${open.map(p => `<div style="padding:8px 0;border-bottom:1px solid #EEF1F4"><b class="mono" style="color:${f.po === p.id ? '#1F3FB8' : 'inherit'}">${p.id}</b> <span class="pill ${pillFor(p.status)}">${p.status}</span><div class="small muted">${byId(ST.suppliers, p.sup).name}</div></div>`).join('') || '<div class="muted">No open POs.</div>'}
+    ${item && item.trace ? `<div class="banner b-sun" style="margin:14px 0 0">${ic('scan','#9A7500',18)}<div class="small">Heat/lot and cert are required for ${byId(ST.categories, item.cat).name.toLowerCase()}, so every finished part can be traced back to its material (AS9100).</div></div>` : ''}</div></div>`;
+}
+
+function viewReports() {
+  const k = kpis(ST), v = inventoryValue(ST), max = Math.max(...v.rows.map(r => r.value)), sh = ST.stockoutHistory, smax = 5;
+  const pend = ST.pos.filter(p => p.status === 'Pending approval').length;
+  return `<div class="row" style="justify-content:space-between"><div><h1>Inventory reports</h1><p class="sub">Main Plant · live from the sample data (FR8)</p></div>
+    <div class="row"><button class="btn sec" data-act="csv">Export CSV</button><button class="btn sec" data-act="print">Print / PDF</button></div></div>${banners()}
+  <div class="grid g4" style="margin-bottom:16px">${[[money(Math.round(v.total)).replace('.00',''),'Inventory value','chart','#4A6283'],[k.low,'Open low-stock alerts','alert','#C8102E'],[pend,'POs waiting for approval','clip','#C79A00'],[k.txToday,'Transactions today','check','#2E7D4F']]
+    .map(([val,l,i,c]) => `<div class="card kpi"><div class="ic" style="background:${c}">${ic(i,'#fff',20)}</div><div><div class="v">${val}</div><div class="l">${l}</div></div></div>`).join('')}</div>
+  <div class="grid g2"><div class="card"><h2>Inventory value by category</h2><div class="bars">${v.rows.map(r => `<div class="b"><span>${r.name}</span><div class="track"><div class="fill" style="width:${(r.value / max * 100).toFixed(1)}%"></div></div><b class="num">$${Math.round(r.value / 1000)}K</b></div>`).join('')}</div></div>
+  <div class="card"><h2>Stockout line stops per month</h2>
+    <svg viewBox="0 0 400 190" width="100%" role="img" aria-label="Stockout line stops per month">
+      ${[0,1,2,3,4,5].map(n => `<line x1="30" x2="390" y1="${165 - n * 28}" y2="${165 - n * 28}" stroke="#EEF1F4"/><text x="20" y="${169 - n * 28}" font-size="10" fill="#5A6575" text-anchor="end">${n}</text>`).join('')}
+      <polyline fill="none" stroke="#2D4FD6" stroke-width="3" points="${sh.map(([m, n], i) => `${50 + i * 66},${165 - n * 28}`).join(' ')}"/>
+      ${sh.map(([m, n], i) => `<circle cx="${50 + i * 66}" cy="${165 - n * 28}" r="5" fill="#2D4FD6"/><text x="${50 + i * 66}" y="${155 - n * 28}" font-size="11" text-anchor="middle" fill="#0E1A2B">${n}</text><text x="${50 + i * 66}" y="184" font-size="11" text-anchor="middle" fill="#5A6575">${m}</text>`).join('')}
+    </svg></div></div>
+  <div class="card" style="margin-top:16px"><h2>Activity log (audit trail)</h2><table><tr><th>When</th><th>ID</th><th>Type</th><th>Part</th><th class="num">Qty</th><th>Reference</th><th>Lot / heat</th><th>By</th></tr>
+    ${ST.tx.slice(0, 10).map(t => `<tr><td>${fmtT(t.at)}</td><td class="mono">${t.id}</td><td>${t.type}</td><td class="mono">${byId(ST.items, t.item).pn}</td><td class="num">${t.qty > 0 ? '+' : ''}${t.qty}</td><td class="mono">${t.ref}</td><td class="mono">${t.lot || '—'}</td><td>${userName(t.user)}</td></tr>`).join('')}</table></div>`;
+}
+
+function viewSuppliers() {
+  return `<h1>Suppliers</h1><p class="sub">Approved supplier list with lead times and delivery performance</p>
+  <div class="card"><table><tr><th>Supplier</th><th>Category</th><th>Contact</th><th class="num">Lead time</th><th class="num">On-time</th><th>Status</th></tr>
+  ${ST.suppliers.map(s => `<tr><td><b>${s.name}</b></td><td>${s.category}</td><td>${s.contact}</td><td class="num">${s.leadDays} days</td><td class="num">${s.onTime ?? '—'}${s.onTime ? '%' : ''}</td><td>${s.approved ? '<span class="pill p-ok">Approved</span>' : '<span class="pill p-warn">Pending audit</span>'}</td></tr>`).join('')}</table>
+  <p class="small muted">Only approved suppliers can be selected on a purchase order (AS9100 supplier control).</p></div>`;
+}
+
+function guide() {
+  const steps = [['login','Sign in as Stockroom Clerk'],['search','Search “Ti-6Al-4V”, open the 0.25" plate'],['issue','Issue 3 sheets to WO-24117 (try a blank WO first)'],['po','As Purchasing, create the PO from the alert'],['approve','As Manager, approve the PO'],['receive','As Clerk, receive it with lot + cert'],['reports','As Manager, view reports']];
+  if (!UI.guide) return `<div class="guide"><button data-act="guide">Show demo guide</button></div>`;
+  return `<div class="guide"><b>DEMO GUIDE</b><ol>${steps.map(([k, t]) => `<li class="${UI.done.has(k) ? 'doneg' : ''}">${t}</li>`).join('')}</ol><button data-act="guide">Hide</button></div>`;
+}
+
+/* ---------------------------- render ------------------------------------ */
+function render() {
+  const app = document.getElementById('app');
+  const views = { dash:viewDash, item:viewItem, issue:viewIssue, alerts:viewAlerts, newpo:viewNewPO, approvals:viewApprovals, receive:viewReceive, reports:viewReports, suppliers:viewSuppliers };
+  const focusId = document.activeElement && document.activeElement.name;
+  app.innerHTML = (UI.view === 'login' || !UI.user ? viewLogin() : shell(views[UI.view]())) + guide() + (UI.toast ? `<div class="toast" role="status">${UI.toast}</div>` : '');
+  if (focusId) { const el = app.querySelector(`[name="${focusId}"]`); if (el && el.tagName === 'INPUT') { el.focus(); const v = el.value; el.value = ''; el.value = v; } }
+}
+
+function formData(form) { const o = {}; form.querySelectorAll('input[name],select[name],textarea[name]').forEach(el => { o[el.name] = el.type === 'checkbox' ? el.checked : el.value; }); return o; }
+const LIVE = { issue:'issue', po:'po', rec:'rec' };
+
+document.addEventListener('input', e => {
+  const k = e.target.dataset.live; if (!k) return;
+  const form = e.target.closest('form'); UI[LIVE[k]] = Object.assign(UI[LIVE[k]], formData(form));
+  if (e.target.name === 'item' && k === 'po') { const it = byId(ST.items, e.target.value); if (it) Object.assign(UI.po, { sup:it.sup, qty:String(it.roq), price:String(it.cost) }); }
+  if (e.target.name === 'item' && k === 'issue') { const it = byId(ST.items, e.target.value); UI.issue.lot = it && it.trace && it.lots[0] ? it.lots[0].lot : ''; }
+  if (e.target.name === 'po' && k === 'rec') { const p = byId(ST.pos, e.target.value); UI.rec = { po:e.target.value, qty:p ? String(p.lines[0].qty - p.lines[0].rec) : '' }; }
+  if (e.target.tagName === 'SELECT' || e.target.type === 'checkbox' || e.target.type === 'date') render(); else softUpdate(k);
+});
+function softUpdate(k) { render(); }
+
+document.addEventListener('submit', e => {
+  e.preventDefault(); const form = e.target, act = form.dataset.act, f = formData(form);
+  if (act === 'search') { UI.q = f.q !== undefined ? f.q : form.querySelector('#q').value; UI.q = form.querySelector('#q').value; if (/ti-6al-4v/i.test(UI.q)) mark('search'); render(); return; }
+  if (act === 'postIssue') { UI.issue = f; const r = issueStock(ST, f, UI.user); if (!r.ok) { UI.errors = r.errors; render(); return; } mark('issue'); UI.errors = {}; UI.result = r; render(); if (r.alert) toast('<b>Low-stock alert sent to Purchasing.</b> ' + byId(ST.items, r.tx.item).pn + ' is now at ' + r.after + '.'); return; }
+  if (act === 'postPO') { UI.po = f; const r = createPO(ST, f, UI.user); if (!r.ok) { UI.errors = r.errors; render(); return; } mark('po'); UI.errors = {}; UI.result = r; render(); return; }
+  if (act === 'postRec') { UI.rec = f; const r = receivePO(ST, f, UI.user); if (!r.ok) { UI.errors = r.errors; render(); return; } mark('receive'); UI.errors = {}; UI.result = r; render(); return; }
+  if (act === 'decide') {
+    const approve = (e.submitter && e.submitter.value) !== 'reject';
+    const r = decidePO(ST, form.dataset.id, approve, f.comment, UI.user);
+    if (!r.ok) { UI.errors = r.errors; render(); return; } if (approve) mark('approve'); UI.errors = {}; UI.result = r; UI.sel = null; render(); return;
+  }
+});
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]'); if (!t || t.tagName === 'FORM') return;
+  const a = t.dataset.act;
+  if (t.tagName === 'BUTTON' && t.closest('form') && !['nav','panel'].includes(a) && t.type !== 'button' && a !== 'approve' && a !== 'reject') return; // let submit handler run
+  if (a === 'approve' || a === 'reject') return;
+  if (a === 'login') { UI.user = USERS[t.dataset.role]; if (t.dataset.role === 'clerk') mark('login'); go(MENUS[UI.user.key][0][0]); }
+  else if (a === 'switch') { UI.user = USERS[t.dataset.role]; go(t.dataset.view || MENUS[UI.user.key][0][0], { result:null }); if (t.dataset.view === 'reports') mark('reports'); }
+  else if (a === 'logout') { UI.user = null; go('login'); }
+  else if (a === 'nav') { if (t.dataset.view === 'reports') mark('reports'); go(t.dataset.view, t.dataset.view === 'issue' ? { issue:{} } : t.dataset.view === 'receive' ? { rec:{} } : {}); }
+  else if (a === 'item') { if (e.target.closest('button')) return; UI.item = t.dataset.id; if (t.dataset.id === 'I1') mark('search'); go('item'); }
+  else if (a === 'issueFor') { e.stopPropagation(); const it = byId(ST.items, t.dataset.id); if (it.id === 'I1') mark('search'); go('issue', { issue:{ item:it.id, qty:'', wo:'', to:'', lot: it.trace && it.lots[0] ? it.lots[0].lot : '' } }); }
+  else if (a === 'newIssue') go('issue', { issue:{} });
+  else if (a === 'newRec') go('receive', { rec:{} });
+  else if (a === 'newPO') { const it = byId(ST.items, t.dataset.id); const d = new Date(Date.now() + 18 * 864e5).toISOString().slice(0, 10); go('newpo', { po:{ item:it.id, sup:it.sup, qty:String(it.roq), price:String(it.cost), need:d } }); }
+  else if (a === 'selPO') { UI.sel = t.dataset.id; UI.result = null; render(); }
+  else if (a === 'panel') { UI.panel = !UI.panel; if (!UI.panel) ST.notes.forEach(n => { if (n.to === UI.user.key) n.read = true; }); render(); }
+  else if (a === 'read') { ST.notes.forEach(n => { if (n.to === UI.user.key) n.read = true; }); render(); }
+  else if (a === 'reset') { if (confirm('Reset all demo data to the starting point?')) { ST = seed(); UI.done = new Set(); go(MENUS[UI.user.key][0][0], { issue:{}, po:{}, rec:{}, q:'Ti-6Al-4V' }); } }
+  else if (a === 'guide') { UI.guide = !UI.guide; render(); }
+  else if (a === 'print') window.print();
+  else if (a === 'csv') {
+    const rows = [['Part number','Description','Category','On hand','Reorder point','Unit cost','Value'], ...ST.items.map(i => [i.pn, i.desc, byId(ST.categories, i.cat).name, i.onHand, i.rop, i.cost, (i.onHand * i.cost).toFixed(2)])];
+    const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' })); link.download = 'stockpoint_inventory.csv'; link.click();
+  }
+});
+// approve / reject buttons carry the decision to the submit handler
+document.addEventListener('click', e => { const b = e.target.closest('button[data-act="approve"],button[data-act="reject"]'); if (b) b.form._d = b.value; }, true);
+
+render();
+</script>
+</body>
+</html>
